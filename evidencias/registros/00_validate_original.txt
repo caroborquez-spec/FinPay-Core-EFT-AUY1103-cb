@@ -1,0 +1,20 @@
+=== terraform validate sobre el codigo ORIGINAL del caso FinPay Core ===
+
+[33m╷[0m[0m
+[33m│[0m [0m[1m[33mWarning: [0m[0m[1mArgument is deprecated[0m
+[33m│[0m [0m
+[33m│[0m [0m[0m  with aws_s3_bucket.comprobantes,
+[33m│[0m [0m  on main.tf line 114, in resource "aws_s3_bucket" "comprobantes":
+[33m│[0m [0m 114:   acl    = [4m"private"[0m[0m
+[33m│[0m [0m
+[33m│[0m [0macl is deprecated. Use the aws_s3_bucket_acl resource instead.
+[33m╵[0m[0m
+[31m╷[0m[0m
+[31m│[0m [0m[1m[31mError: [0m[0m[1mReference to undeclared resource[0m
+[31m│[0m [0m
+[31m│[0m [0m[0m  on outputs.tf line 9, in output "app_public_ip":
+[31m│[0m [0m   9:   value       = [4maws_instance.web_server[0m.public_ip[0m
+[31m│[0m [0m
+[31m│[0m [0mA managed resource "aws_instance" "web_server" has not been declared in the
+[31m│[0m [0mroot module.
+[31m╵[0m[0m
