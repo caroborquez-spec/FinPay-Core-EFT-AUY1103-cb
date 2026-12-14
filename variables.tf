@@ -1,5 +1,5 @@
 variable "region" {
-  description = "Región de AWS donde se desplegará la infraestructura"
+  description = "Region de AWS donde se despliega la infraestructura"
   type        = string
   default     = "us-east-1"
 }
@@ -11,7 +11,7 @@ variable "project_name" {
 }
 
 variable "student_initials" {
-  description = "Iniciales del estudiante para nomenclatura única"
+  description = "Iniciales del estudiante para nomenclatura unica"
   type        = string
   default     = "cb"
 }
@@ -20,6 +20,11 @@ variable "ambiente" {
   description = "Ambiente de despliegue (dev o prod)"
   type        = string
   default     = "dev"
+
+  validation {
+    condition     = contains(["dev", "prod"], var.ambiente)
+    error_message = "El ambiente debe ser dev o prod."
+  }
 }
 
 variable "vpc_cidr" {
@@ -29,10 +34,58 @@ variable "vpc_cidr" {
 }
 
 variable "instance_type" {
-  description = "Tipo de instancia EC2 (parametrizar con mapa/condicional por ambiente en Ítem II)"
+  description = "Tipo de instancia EC2 de respaldo si el ambiente no esta en el mapa"
   type        = string
   default     = "t3.micro"
 }
 
-# TODO (Ítem II): Agrega variables para parametrizar políticas de seguridad (ej. CIDRs permitidos, puertos)
-# y feature flags booleanos (ej. habilitar_monitoreo, habilitar_backup).
+# ---------------------------------------------------------------------------
+# Parametrizacion de politicas de seguridad (Item II)
+# ---------------------------------------------------------------------------
+variable "puerto_web" {
+  description = "Puerto del portal de pagos"
+  type        = number
+  default     = 80
+}
+
+variable "puerto_api" {
+  description = "Puerto de la API interna de conciliacion"
+  type        = number
+  default     = 8080
+}
+
+variable "cidr_web" {
+  description = "CIDR autorizado al portal de pagos"
+  type        = string
+  default     = "0.0.0.0/0"
+}
+
+variable "cidr_api" {
+  description = "CIDR autorizado a la API interna"
+  type        = string
+  default     = "10.0.0.0/8"
+}
+
+# ---------------------------------------------------------------------------
+# Feature flags y mapa de tamanos por ambiente (Item II)
+# ---------------------------------------------------------------------------
+variable "instance_types" {
+  description = "Tamano de instancia por ambiente"
+  type        = map(string)
+  default = {
+    dev  = "t3.micro"
+    prod = "t3.small"
+  }
+}
+
+variable "habilitar_backup" {
+  description = "Activa el versionamiento del bucket de comprobantes"
+  type        = bool
+  default     = true
+}
+
+variable "habilitar_monitoreo" {
+  description = "Crea el grupo de logs de monitoreo de la instancia"
+  type        = bool
+  default     = false
+}
