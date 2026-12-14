@@ -83,6 +83,7 @@ resource "aws_instance" "app" {
   instance_type          = local.tipo_instancia
   subnet_id              = aws_subnet.public[local.zonas[0]].id
   vpc_security_group_ids = [module.security_group["web_portal"].sg_id]
+  user_data              = local.user_data_monitoreo
 
   tags = merge(local.tags_comunes, { Name = format("%s-app", local.prefijo) })
 }
@@ -98,6 +99,7 @@ resource "aws_instance" "api" {
   subnet_id                   = aws_subnet.public[local.zonas[1]].id
   vpc_security_group_ids      = [module.security_group["api_gateway"].sg_id]
   associate_public_ip_address = false
+  user_data                   = local.user_data_monitoreo
 
   tags = merge(local.tags_comunes, { Name = format("%s-api", local.prefijo) })
 }
@@ -115,6 +117,30 @@ resource "aws_cloudwatch_log_group" "finpay" {
   tags = merge(local.tags_comunes, { Name = format("%s-logs", local.prefijo) })
 }
 
+# ----------------------------------------------------------------------------
+# Alarma de CPU sobre una metrica nativa de EC2 (no requiere agente)
+# ----------------------------------------------------------------------------
+
+resource "aws_cloudwatch_metric_alarm" "cpu_app" {
+  count = local.monitoreo_activo ? 1 : 0
+
+  alarm_name          = format("%s-cpu-alta", local.prefijo)
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "CPUUtilization"
+  namespace           = "AWS/EC2"
+  period              = 300
+  statistic           = "Average"
+  threshold           = 80
+  alarm_description   = "CPU promedio sobre 80% en la instancia del portal FinPay Core"
+
+  dimensions = {
+    InstanceId = aws_instance.app.id
+  }
+
+  tags = local.tags_comunes
+}
+
 # ==============================================================================
 # Bucket de comprobantes tributarios: modulo del registro publico (IL4.1)
 #   terraform-aws-modules/s3-bucket/aws
@@ -125,7 +151,7 @@ module "comprobantes" {
   source  = "terraform-aws-modules/s3-bucket/aws"
   version = "4.11.0"
 
-  bucket        = local.prefijo
+  bucket        = local.bucket_comprobantes
   force_destroy = true
 
   versioning = {

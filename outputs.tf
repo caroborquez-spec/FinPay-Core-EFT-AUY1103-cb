@@ -30,7 +30,7 @@ output "resumen" {
     ambiente  = var.ambiente
     tipo      = local.tipo_instancia
     owner     = var.student_initials
-    monitoreo = var.habilitar_monitoreo
+    monitoreo = local.monitoreo_activo
   }
 }
 
@@ -47,4 +47,9 @@ output "route_table_public" {
 output "monitoreo_activo" {
   description = "Indica si el monitoreo quedo activo en este ambiente"
   value       = local.monitoreo_activo
+}
+
+output "alarma_cpu" {
+  description = "Nombre de la alarma de CPU creada cuando el monitoreo esta activo (vacio en dev)"
+  value       = try(aws_cloudwatch_metric_alarm.cpu_app[0].alarm_name, "")
 }

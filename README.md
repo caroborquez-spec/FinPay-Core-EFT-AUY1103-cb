@@ -110,6 +110,10 @@ terraform output
 | Monitoreo incoherente entre locals y main | `local.monitoreo_activo = var.habilitar_monitoreo && local.perfil.habilitar_monitoreo`: el flag global permite, el perfil del ambiente decide (dev: no, prod: sí) |
 | `slice()` sin protección | `slice(..., 0, min(2, length(...)))` más el `check "zonas_suficientes"` para avisar si la región tiene menos de dos zonas |
 | TODO de variables | `puerto_web`, `puerto_api`, `cidr_web`, `cidr_api`, `instance_types`, `habilitar_backup`, `habilitar_monitoreo` |
+| Bucket de comprobantes con nombre global | `bucket = local.bucket_comprobantes` = `finpay-core-<ambiente>-cb-<account_id>` (sufijo de la cuenta) |
+| Bucket del estado con nombre global | por defecto `tfstate-finpay-core-cb`; si está tomado, `tfstate-finpay-core-cb-<account_id>` vía `-backend-config` (documentado en `backend.tf`) |
+| Monitoreo sin recolección real | el Log Group solo es el destino: se agrega `user_data` que instala y configura el agente de CloudWatch cuando el monitoreo está activo, y una alarma de CPU sobre la métrica nativa `CPUUtilization` |
+| API interna expuesta | `associate_public_ip_address = false`, subred pública sin IP, y validación que impide `cidr_api = 0.0.0.0/0` |
 
 ## 📌 Funciones internas aplicadas
 
@@ -132,3 +136,6 @@ terraform output
 | `terraform validate` | **Success! The configuration is valid.** |
 | `terraform init -reconfigure` (backend S3) | **Error: ExpiredToken** (credenciales de AWS Academy caducadas) |
 | `terraform plan -var="ambiente=dev"` | no ejecutable con el backend pendiente (mismo motivo) |
+
+Para completar la ejecución en AWS se entrega `scripts/ejecucion_aws.sh`, que ejecuta y guarda la salida real de cada paso:
+bucket del estado (único), `init -migrate-state`, `plan` dev y prod, `apply`, verificación de recursos, prueba de drift (cambio de etiqueta fuera de Terraform y corrección con `apply`) y `destroy`.

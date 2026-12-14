@@ -35,6 +35,20 @@ locals {
   # Nombres normalizados: minusculas, guiones en vez de guiones bajos
   prefijo = lower(replace("${var.project_name}-${var.ambiente}-${var.student_initials}", "_", "-"))
 
+  # Cuenta actual como sufijo unico: los nombres de bucket S3 son globales en AWS
+  cuenta_actual = data.aws_caller_identity.current.account_id
+
+  # Nombre unico del bucket de comprobantes (minusculas, guiones, <= 63 caracteres)
+  bucket_comprobantes = lower(format("%s-%s", local.prefijo, local.cuenta_actual))
+
+  # Agente de CloudWatch solo cuando el monitoreo esta activo: el Log Group por
+  # si solo es un destino; el envio de logs lo hace el agente en la instancia.
+  # La plantilla usa templatefile() para inyectar el ambiente.
+  user_data_monitoreo = local.monitoreo_activo ? templatefile(
+    "${path.module}/scripts/user_data_monitoreo.sh.tpl",
+    { ambiente = var.ambiente }
+  ) : ""
+
   # Etiquetas comunes combinadas
   tags_comunes = merge(
     {

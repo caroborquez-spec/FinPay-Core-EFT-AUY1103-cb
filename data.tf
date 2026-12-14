@@ -16,3 +16,6 @@ data "aws_ami" "amazon_linux" {
     values = ["hvm"]
   }
 }
+
+# Cuenta actual: se usa como sufijo para nombres de bucket unicos a nivel global
+data "aws_caller_identity" "current" {}

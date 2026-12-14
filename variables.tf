@@ -61,9 +61,14 @@ variable "cidr_web" {
 }
 
 variable "cidr_api" {
-  description = "CIDR autorizado a la API interna"
+  description = "CIDR autorizado a la API interna (debe ser privado, nunca 0.0.0.0/0)"
   type        = string
   default     = "10.0.0.0/8"
+
+  validation {
+    condition     = var.cidr_api != "0.0.0.0/0"
+    error_message = "La API interna no puede quedar abierta a 0.0.0.0/0; use un rango privado como 10.0.0.0/8."
+  }
 }
 
 # ---------------------------------------------------------------------------
