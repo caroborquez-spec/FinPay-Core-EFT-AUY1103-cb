@@ -57,3 +57,54 @@ terraform validate
 terraform plan -var="ambiente=dev"
 terraform plan -var="ambiente=prod"
 ```
+
+---
+
+## 🚀 Cómo ejecutar el proyecto corregido
+
+```bash
+# 1. Credenciales del laboratorio
+export AWS_ACCESS_KEY_ID=...
+export AWS_SECRET_ACCESS_KEY=...
+export AWS_SESSION_TOKEN=...
+export AWS_DEFAULT_REGION=us-east-1
+
+# 2. Bucket del estado remoto (una sola vez)
+aws s3api create-bucket --bucket tfstate-finpay-core-cb --region us-east-1
+aws s3api put-bucket-versioning --bucket tfstate-finpay-core-cb --versioning-configuration Status=Enabled
+
+# 3. Inicializar con el backend S3
+terraform init -migrate-state
+
+# 4. Variables
+cp terraform.tfvars.example terraform.tfvars   # editar si se requiere
+
+# 5. Validar y planificar
+terraform fmt -check
+terraform validate
+terraform plan -var="ambiente=dev" -out=dev.tfplan
+terraform plan -var="ambiente=prod"
+
+# 6. Aplicar
+terraform apply dev.tfplan
+
+# 7. Verificar estado e integridad
+terraform state list
+terraform output
+```
+
+## 🔧 Correcciones aplicadas sobre el caso original
+
+| Bug intencional | Corrección |
+|---|---|
+| Bucket `FinPay_Comprobantes_Bucket` (mayúsculas y `_`) + `acl` deprecado | Reemplazado por el módulo `terraform-aws-modules/s3-bucket/aws` v4.11 con versionamiento y cifrado AES256 |
+| AMI fija `ami-00000000invalid` | `data.aws_ami.amazon_linux.id` |
+| Output `aws_instance.web_server` inexistente | `aws_instance.app.public_ip` |
+| `data.tf` comentado | `aws_availability_zones` + `aws_ami` completados y usados |
+| `backend.tf` comentado | Backend S3 activo (`tfstate-finpay-core-cb`, `encrypt`, `use_lockfile`) |
+| Security Groups repetidos | Módulo local `./modules/security_group` con `for_each` |
+| TODO de variables | `puerto_web`, `puerto_api`, `cidr_web`, `cidr_api`, `instance_types`, `habilitar_backup`, `habilitar_monitoreo` |
+
+## 📌 Funciones y condicionales aplicadas
+
+`lower`, `replace`, `cidrsubnet`, `slice`, `lookup`, `merge`, `format`, `contains`, perfiles `dev`/`prod`, feature flags y tag condicional.
