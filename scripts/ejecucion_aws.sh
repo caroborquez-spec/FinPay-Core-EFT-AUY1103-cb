@@ -11,7 +11,14 @@ cd "$(dirname "$0")/.."
 E="evidencias/registros"
 mkdir -p "$E"
 
-echo "== 0. Identidad y cuenta =="
+echo "== 0. Requisitos: Terraform >= 1.10.0 y cuenta =="
+TFVER=$(terraform version -json 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin)['terraform_version'])" 2>/dev/null || terraform version | head -1)
+echo "Terraform: $TFVER"
+case "$TFVER" in
+  0.*|1.[0-9].*) echo "ERROR: se requiere Terraform >= 1.10.0 por use_lockfile"; exit 1 ;;
+esac
+
+echo "== 0b. Identidad y cuenta =="
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text | tee "$E/00_cuenta.txt")
 echo "Cuenta: $ACCOUNT"
 

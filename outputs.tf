@@ -53,3 +53,8 @@ output "alarma_cpu" {
   description = "Nombre de la alarma de CPU creada cuando el monitoreo esta activo (vacio en dev)"
   value       = try(aws_cloudwatch_metric_alarm.cpu_app[0].alarm_name, "")
 }
+
+output "subredes_privadas" {
+  description = "CIDR de las subredes privadas creadas para la API interna"
+  value       = { for k, s in aws_subnet.private : k => s.cidr_block }
+}

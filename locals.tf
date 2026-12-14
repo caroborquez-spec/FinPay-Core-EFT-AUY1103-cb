@@ -11,10 +11,17 @@ locals {
     min(2, length(data.aws_availability_zones.available.names))
   )
 
-  # Subredes calculadas con cidrsubnet a partir del CIDR de la VPC
+  # Subredes publicas calculadas con cidrsubnet a partir del CIDR de la VPC
   subredes = {
     for i, zona in local.zonas :
     zona => cidrsubnet(var.vpc_cidr, 8, i + 1)
+  }
+
+  # Subredes privadas (sin ruta a Internet): 10.10.10.0/24, 10.10.11.0/24
+  # Ampliacion propia para el servicio interno de conciliacion.
+  subredes_privadas = {
+    for i, zona in local.zonas :
+    zona => cidrsubnet(var.vpc_cidr, 8, 10 + i)
   }
 
   # Perfiles por ambiente: tamano de instancia y monitoreo

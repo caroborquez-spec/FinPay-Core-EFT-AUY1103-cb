@@ -50,6 +50,36 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
+# ----------------------------------------------------------------------------
+# Subredes privadas y su tabla de rutas sin salida a Internet.
+# Ampliacion propia (no forma parte del caso original) para alojar la API
+# interna de conciliacion en una subred realmente privada.
+# ----------------------------------------------------------------------------
+
+resource "aws_subnet" "private" {
+  for_each = local.subredes_privadas
+
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = each.value
+  availability_zone       = each.key
+  map_public_ip_on_launch = false
+
+  tags = merge(local.tags_comunes, { Name = format("%s-private-%s", local.prefijo, each.key) })
+}
+
+resource "aws_route_table" "private" {
+  vpc_id = aws_vpc.main.id
+
+  tags = merge(local.tags_comunes, { Name = format("%s-rt-private", local.prefijo) })
+}
+
+resource "aws_route_table_association" "private" {
+  for_each = aws_subnet.private
+
+  subnet_id      = each.value.id
+  route_table_id = aws_route_table.private.id
+}
+
 # Comprobacion previa: se requieren al menos dos zonas de disponibilidad
 check "zonas_suficientes" {
   assert {
@@ -89,17 +119,17 @@ resource "aws_instance" "app" {
 }
 
 # ==============================================================================
-# API interna de conciliacion: usa el SG api_gateway (puerto 8080, solo 10.0.0.0/8)
-# Sin IP publica: es un servicio interno que solo ve la red de FinPay.
+# API interna de conciliacion (ampliacion propia, no viene en el caso original)
+# Usa el SG api_gateway (puerto 8080, solo 10.0.0.0/8) y vive en una subred
+# privada: no tiene IP publica ni ruta a Internet. Al no haber NAT, se le
+# retira el user_data del agente de CloudWatch (no podria instalarlo).
 # ==============================================================================
 
 resource "aws_instance" "api" {
-  ami                         = local.ami_id
-  instance_type               = local.tipo_instancia
-  subnet_id                   = aws_subnet.public[local.zonas[1]].id
-  vpc_security_group_ids      = [module.security_group["api_gateway"].sg_id]
-  associate_public_ip_address = false
-  user_data                   = local.user_data_monitoreo
+  ami                    = local.ami_id
+  instance_type          = local.tipo_instancia
+  subnet_id              = aws_subnet.private[local.zonas[length(local.zonas) - 1]].id
+  vpc_security_group_ids = [module.security_group["api_gateway"].sg_id]
 
   tags = merge(local.tags_comunes, { Name = format("%s-api", local.prefijo) })
 }

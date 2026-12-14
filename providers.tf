@@ -1,5 +1,6 @@
 terraform {
-  required_version = ">= 1.5.0"
+  # use_lockfile en backend.tf requiere Terraform 1.10 o superior
+  required_version = ">= 1.10.0"
 
   required_providers {
     aws = {
