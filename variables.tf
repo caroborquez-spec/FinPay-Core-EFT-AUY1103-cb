@@ -85,7 +85,7 @@ variable "habilitar_backup" {
 }
 
 variable "habilitar_monitoreo" {
-  description = "Crea el grupo de logs de monitoreo de la instancia"
+  description = "Permite el monitoreo. Solo se activa si el perfil del ambiente (prod) tambien lo tiene habilitado"
   type        = bool
-  default     = false
+  default     = true
 }

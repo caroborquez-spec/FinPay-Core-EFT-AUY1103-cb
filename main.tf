@@ -1,5 +1,5 @@
 # ==============================================================================
-# Red base (VPC y subredes) - Zonas y CIDR obtenidos dinamicamente
+# Red base (VPC, subredes, ruta a Internet) - Zonas y CIDR dinamicos
 # ==============================================================================
 
 resource "aws_vpc" "main" {
@@ -27,6 +27,37 @@ resource "aws_subnet" "public" {
   tags = merge(local.tags_comunes, { Name = format("%s-public-%s", local.prefijo, each.key) })
 }
 
+# ----------------------------------------------------------------------------
+# Conectividad publica: tabla de rutas con salida a Internet por el IGW,
+# asociada a cada subred publica.
+# ----------------------------------------------------------------------------
+
+resource "aws_route_table" "public" {
+  vpc_id = aws_vpc.main.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.igw.id
+  }
+
+  tags = merge(local.tags_comunes, { Name = format("%s-rt-public", local.prefijo) })
+}
+
+resource "aws_route_table_association" "public" {
+  for_each = aws_subnet.public
+
+  subnet_id      = each.value.id
+  route_table_id = aws_route_table.public.id
+}
+
+# Comprobacion previa: se requieren al menos dos zonas de disponibilidad
+check "zonas_suficientes" {
+  assert {
+    condition     = length(data.aws_availability_zones.available.names) >= 2
+    error_message = "Se requieren al menos dos zonas de disponibilidad disponibles en la region."
+  }
+}
+
 # ==============================================================================
 # Security Groups: un solo modulo local reutilizable (Item II)
 # ==============================================================================
@@ -44,7 +75,7 @@ module "security_group" {
 }
 
 # ==============================================================================
-# Instancia principal (AMI resuelta por data source)
+# Portal de pagos: instancia principal con el SG web_portal (puerto 80)
 # ==============================================================================
 
 resource "aws_instance" "app" {
@@ -57,11 +88,26 @@ resource "aws_instance" "app" {
 }
 
 # ==============================================================================
-# Monitoreo opcional (feature flag)
+# API interna de conciliacion: usa el SG api_gateway (puerto 8080, solo 10.0.0.0/8)
+# Sin IP publica: es un servicio interno que solo ve la red de FinPay.
+# ==============================================================================
+
+resource "aws_instance" "api" {
+  ami                         = local.ami_id
+  instance_type               = local.tipo_instancia
+  subnet_id                   = aws_subnet.public[local.zonas[1]].id
+  vpc_security_group_ids      = [module.security_group["api_gateway"].sg_id]
+  associate_public_ip_address = false
+
+  tags = merge(local.tags_comunes, { Name = format("%s-api", local.prefijo) })
+}
+
+# ==============================================================================
+# Monitoreo: feature flag global + perfil del ambiente (local.monitoreo_activo)
 # ==============================================================================
 
 resource "aws_cloudwatch_log_group" "finpay" {
-  count = var.habilitar_monitoreo ? 1 : 0
+  count = local.monitoreo_activo ? 1 : 0
 
   name              = format("/aws/finpay-core/%s", var.ambiente)
   retention_in_days = 14
@@ -72,12 +118,12 @@ resource "aws_cloudwatch_log_group" "finpay" {
 # ==============================================================================
 # Bucket de comprobantes tributarios: modulo del registro publico (IL4.1)
 #   terraform-aws-modules/s3-bucket/aws
-# Versionamiento y cifrado AES256 activados.
+# Version fijada 4.11.0: versionamiento, cifrado AES256 y bloqueo publico.
 # ==============================================================================
 
 module "comprobantes" {
   source  = "terraform-aws-modules/s3-bucket/aws"
-  version = "~> 4.1"
+  version = "4.11.0"
 
   bucket        = local.prefijo
   force_destroy = true

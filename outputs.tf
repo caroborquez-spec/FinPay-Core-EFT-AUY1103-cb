@@ -33,3 +33,18 @@ output "resumen" {
     monitoreo = var.habilitar_monitoreo
   }
 }
+
+output "api_private_ip" {
+  description = "IP privada de la instancia de la API interna de conciliacion"
+  value       = aws_instance.api.private_ip
+}
+
+output "route_table_public" {
+  description = "ID de la tabla de rutas publica (0.0.0.0/0 -> Internet Gateway)"
+  value       = aws_route_table.public.id
+}
+
+output "monitoreo_activo" {
+  description = "Indica si el monitoreo quedo activo en este ambiente"
+  value       = local.monitoreo_activo
+}

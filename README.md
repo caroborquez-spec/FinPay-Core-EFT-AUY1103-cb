@@ -93,18 +93,42 @@ terraform state list
 terraform output
 ```
 
+---
+
 ## 🔧 Correcciones aplicadas sobre el caso original
 
-| Bug intencional | Corrección |
+| Bug intencional / TODO | Corrección |
 |---|---|
-| Bucket `FinPay_Comprobantes_Bucket` (mayúsculas y `_`) + `acl` deprecado | Reemplazado por el módulo `terraform-aws-modules/s3-bucket/aws` v4.11 con versionamiento y cifrado AES256 |
-| AMI fija `ami-00000000invalid` | `data.aws_ami.amazon_linux.id` |
+| Bucket `FinPay_Comprobantes_Bucket` (mayúsculas y `_`) + `acl` deprecado | Reemplazado por el módulo `terraform-aws-modules/s3-bucket/aws` **v4.11.0** (versión fijada en `main.tf`) con versionamiento, cifrado AES256 y bloqueo de acceso público |
+| AMI fija `ami-00000000invalid` | `data.aws_ami.amazon_linux.id` vía `locals.ami_id` |
 | Output `aws_instance.web_server` inexistente | `aws_instance.app.public_ip` |
 | `data.tf` comentado | `aws_availability_zones` + `aws_ami` completados y usados |
 | `backend.tf` comentado | Backend S3 activo (`tfstate-finpay-core-cb`, `encrypt`, `use_lockfile`) |
 | Security Groups repetidos | Módulo local `./modules/security_group` con `for_each` |
+| Conectividad pública incompleta | Tabla de rutas `aws_route_table.public` con ruta `0.0.0.0/0` al IGW y asociación a cada subred (`aws_route_table_association.public`) |
+| `api_gateway` sin uso | Segunda instancia `aws_instance.api` en la zona 2, con el SG `api_gateway` (8080, solo 10.0.0.0/8) y sin IP pública: es el servicio interno de conciliación |
+| Monitoreo incoherente entre locals y main | `local.monitoreo_activo = var.habilitar_monitoreo && local.perfil.habilitar_monitoreo`: el flag global permite, el perfil del ambiente decide (dev: no, prod: sí) |
+| `slice()` sin protección | `slice(..., 0, min(2, length(...)))` más el `check "zonas_suficientes"` para avisar si la región tiene menos de dos zonas |
 | TODO de variables | `puerto_web`, `puerto_api`, `cidr_web`, `cidr_api`, `instance_types`, `habilitar_backup`, `habilitar_monitoreo` |
 
-## 📌 Funciones y condicionales aplicadas
+## 📌 Funciones internas aplicadas
 
-`lower`, `replace`, `cidrsubnet`, `slice`, `lookup`, `merge`, `format`, `contains`, perfiles `dev`/`prod`, feature flags y tag condicional.
+| Función | Uso |
+|---|---|
+| `lower` + `replace` | normalizar el prefijo del proyecto |
+| `cidrsubnet` | calcular el CIDR de cada subred |
+| `slice` + `min` + `length` | tomar hasta dos zonas de disponibilidad sin fallar |
+| `lookup` | perfil por ambiente y tipo de instancia |
+| `merge` | etiquetas comunes + específicas, con tag condicional |
+| `format` | nombres de recursos y Security Groups |
+| `contains` | validación de `var.ambiente` |
+
+## 🔎 Resultados reales de la verificación
+
+| Comprobación | Resultado |
+|---|---|
+| `terraform fmt -check -recursive` | sin diferencias |
+| `terraform init -backend=false` | Successfully initialized (módulo S3 4.11.0 descargado) |
+| `terraform validate` | **Success! The configuration is valid.** |
+| `terraform init -reconfigure` (backend S3) | **Error: ExpiredToken** (credenciales de AWS Academy caducadas) |
+| `terraform plan -var="ambiente=dev"` | no ejecutable con el backend pendiente (mismo motivo) |

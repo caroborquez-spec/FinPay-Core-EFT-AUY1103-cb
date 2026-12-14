@@ -2,8 +2,14 @@ locals {
   # FIX (bug intencional 2): la AMI se resuelve con data.aws_ami, no con un id fijo
   ami_id = data.aws_ami.amazon_linux.id
 
-  # Zonas de disponibilidad obtenidas en forma dinamica (data source)
-  zonas = slice(data.aws_availability_zones.available.names, 0, 2)
+  # Zonas de disponibilidad obtenidas en forma dinamica (data source).
+  # slice() se acota con min() para no fallar si la region tiene menos de dos
+  # zonas; el check "zonas_suficientes" de main.tf avisa si no se cumple.
+  zonas = slice(
+    data.aws_availability_zones.available.names,
+    0,
+    min(2, length(data.aws_availability_zones.available.names))
+  )
 
   # Subredes calculadas con cidrsubnet a partir del CIDR de la VPC
   subredes = {
@@ -11,7 +17,7 @@ locals {
     zona => cidrsubnet(var.vpc_cidr, 8, i + 1)
   }
 
-  # Perfiles por ambiente: tamano de instancia y flags
+  # Perfiles por ambiente: tamano de instancia y monitoreo
   perfiles = {
     dev  = { instance_type = "t3.micro", habilitar_monitoreo = false }
     prod = { instance_type = "t3.small", habilitar_monitoreo = true }
@@ -20,6 +26,11 @@ locals {
 
   # Tamano de instancia: mapa por ambiente con respaldo en la variable
   tipo_instancia = lookup(var.instance_types, var.ambiente, var.instance_type)
+
+  # Monitoreo efectivo: el flag global (var.habilitar_monitoreo) habilita la
+  # opcion y el perfil del ambiente decide si se activa. asi dev no tiene
+  # monitoreo y prod si, sin contradecir ninguna de las dos configuraciones.
+  monitoreo_activo = var.habilitar_monitoreo && local.perfil.habilitar_monitoreo
 
   # Nombres normalizados: minusculas, guiones en vez de guiones bajos
   prefijo = lower(replace("${var.project_name}-${var.ambiente}-${var.student_initials}", "_", "-"))
@@ -32,7 +43,7 @@ locals {
       Owner       = var.student_initials
       ManagedBy   = "Terraform"
     },
-    local.perfil.habilitar_monitoreo ? { Monitoreo = "activo" } : {}
+    local.monitoreo_activo ? { Monitoreo = "activo" } : {}
   )
 
   # Definicion repetitiva de los security groups -> modulo local

@@ -10,4 +10,4 @@ instance_types = {
 }
 
 habilitar_backup     = true
-habilitar_monitoreo  = false
+habilitar_monitoreo  = true
