@@ -128,7 +128,9 @@ echo "Instancia unica para la prueba de drift: $ID"
 
 run_ev "$E/07_drift_manual.txt" aws ec2 create-tags --resources "$ID" --tags Key=Name,Value="finpay-drift-cb"
 run_ev "$E/07_plan_drift.txt" terraform plan -var="ambiente=dev" -input=false -no-color
-run_ev "$E/07_apply_correccion.txt" terraform apply -var="ambiente=dev" -input=false -no-color -auto-approve
+# La correccion afecta solo a la instancia app: no toca la API ni intenta crear
+# los 4 recursos del bucket S3 que siguen pendientes por la SCP.
+run_ev "$E/07_apply_correccion.txt" terraform apply -var="ambiente=dev" -input=false -no-color -auto-approve -target=aws_instance.app
 run_ev "$E/07_plan_post_correccion.txt" terraform plan -var="ambiente=dev" -input=false -no-color
 
 echo "== 8. Destruccion =="
