@@ -66,7 +66,7 @@ terraform plan -var="ambiente=prod"
 |---|---|---|
 | Terraform | **>= 1.10.0** | `use_lockfile = true` del backend S3 (Terraform 1.10+) |
 | AWS CLI | v2 | Crear el bucket del estado y verificar recursos |
-| AWS Academy | credenciales vigentes | Ejecución real registrada el 16-dic-2026; la SCP del laboratorio bloquea el bucket del módulo S3 (ver abajo) |
+| AWS Academy | credenciales vigentes | Ejecución real registrada el 15-dic-2026 (hora local; 16-dic-2026 en UTC); la SCP del laboratorio bloquea el bucket del módulo S3 (ver abajo) |
 
 Instalación de Terraform en la instancia Ubuntu:
 
@@ -89,29 +89,31 @@ El caso original del docente define **una** instancia EC2 (`aws_instance.app`), 
 - **Sufijo de cuenta** en los nombres de bucket para unicidad global.
 - **Rol e instance profile de IAM** (`aws_iam_role`, `aws_iam_role_policy`, `aws_iam_instance_profile`) con permisos mínimos `logs:CreateLogStream` y `logs:PutLogEvents` sobre el Log Group, para que la instancia pueda enviar logs; se crea solo cuando el monitoreo está activo.
 
-## ✅ Ejecución real en AWS (16-dic-2026)
+## ✅ Ejecución real en AWS (15-dic-2026, hora local; 16-dic-2026 UTC)
 
-Ejecutado con credenciales vigentes de AWS Academy (cuenta `927654471292`, rol `voclabs`, región `us-east-1`, Terraform 1.17.1). El script `scripts/ejecucion_aws.sh` contiene la secuencia prevista completa; en esta ejecución real se detuvo en el `apply` de dev por la SCP del laboratorio (ver Limitación), de modo que las pruebas posteriores de drift, corrección y `destroy` se ejecutaron manualmente, por separado. Cada resultado está respaldado por la salida real guardada en `evidencias/registros/`.
+Ejecutado con credenciales vigentes de AWS Academy (cuenta `<account_id>`, rol `voclabs`, región `us-east-1`, Terraform 1.17.1). El script `scripts/ejecucion_aws.sh` contiene la secuencia prevista completa; en esta ejecución real se detuvo en el `apply` de dev por la SCP del laboratorio (ver Limitación), de modo que las pruebas posteriores de drift, corrección y `destroy` se ejecutaron manualmente, por separado. Cada resultado está respaldado por la salida real guardada en `evidencias/registros/`.
+
+Los archivos de `evidencias/registros/` son salidas literales de los comandos ejecutados en el laboratorio, por lo que conservan los identificadores reales de la cuenta y de la política SCP; en este README, en el informe y en la sección de limitación esos valores se presentan como `<account_id>`, `<IP pública>`, `<org_id>` y `<scp_policy_id>`. Los archivos `01_versioning_put.txt`, `01_encryption_put.txt`, `05c_delete_bucket.txt` y `07_drift_manual.txt` están vacíos porque corresponden a comandos `aws` exitosos que no imprimen salida; `03_fmt.txt` está vacío porque `terraform fmt -check` no encontró diferencias; `08_state_post_destroy.txt` está vacío porque `terraform state list` no devolvió recursos después del `destroy`.
 
 | Paso | Resultado real | Evidencia |
 |---|---|---|
 | `terraform fmt -check -recursive` | sin diferencias | `03_fmt.txt` |
 | `terraform validate` | **Success! The configuration is valid.** | `03_validate.txt` |
-| Bucket del estado `tfstate-finpay-core-cb-927654471292` | creado o reutilizado; versionamiento `Enabled`; cifrado `AES256` (ambos verificados) | `01_*`, `01b_versioning.txt`, `01b_encryption.txt` |
+| Bucket del estado `tfstate-finpay-core-cb-<account_id>` | creado o reutilizado; versionamiento `Enabled`; cifrado `AES256` (ambos verificados) | `01_*`, `01b_versioning.txt`, `01b_encryption.txt` |
 | `terraform init -migrate-state -backend-config="bucket=..."` | **Successfully configured the backend "s3"!** (módulo S3 4.11.0 descargado) | `02_init_migrate_state.txt` |
 | `terraform plan -var="ambiente=dev"` | `Plan: 20 to add, 0 to change, 0 to destroy` | `04_plan_dev.txt` |
 | `terraform plan -var="ambiente=prod"` | `Plan: 25 to add, 0 to change, 0 to destroy` | `04_plan_prod.txt` |
 | `terraform apply` (dev) | 16 recursos creados; se detiene al leer el bucket del módulo S3 (ver limitación) | `05_apply_dev_ERROR.txt`, `06_state_list.txt` |
-| Verificación en AWS | `finpay-core-dev-cb-app` running t3.micro, IP pública `34.201.217.84`; `finpay-core-dev-cb-api` running, sin IP pública, IP privada `10.10.11.65` | `06_ec2.txt`, `06_outputs.txt` |
+| Verificación en AWS | `finpay-core-dev-cb-app` running t3.micro, IP pública `<IP pública>`; `finpay-core-dev-cb-api` running, sin IP pública, IP privada `10.10.11.65` | `06_ec2.txt`, `06_outputs.txt` |
 | Prueba de drift | cambio manual de la etiqueta `Name` en la instancia app → `Plan: 4 to add, 1 to change, 0 to destroy`; el `apply` corrige solo `aws_instance.app` y el plan siguiente queda en `Plan: 4 to add, 0 to change, 0 to destroy`: el drift de la instancia app quedó corregido, pero siguen pendientes los 4 recursos del bucket S3 (bucket, bloqueo de acceso público, cifrado y versionamiento) por la restricción SCP de AWS Academy. Drift y corrección se ejecutaron manualmente, por separado del script; el script exige exactamente una instancia (`Name=finpay-core-dev-cb-app`) antes de modificarla | `07_id_instancia.txt`, `07_plan_drift.txt`, `07_apply_correccion.txt`, `07_plan_post_correccion.txt` |
 | `terraform destroy` | **Destroy complete! Resources: 16 destroyed.**; estado vacío; ambas instancias en estado `terminated` (verificado con `aws ec2 describe-instances`) | `08_destroy.txt`, `08_state_post_destroy.txt`, `08_ec2_restantes.txt` |
 
 ### Limitación del laboratorio (SCP)
 
-El `apply` del módulo `terraform-aws-modules/s3-bucket/aws` no puede completarse en esta cuenta de AWS Academy porque su política de control de servicios (SCP `p-h37ip19e`) **deniega explícitamente `s3:GetBucketObjectLockConfiguration`**, y el provider `aws` 5.100 lee esa configuración al gestionar cualquier `aws_s3_bucket`. El error real quedó en `evidencias/registros/05_apply_dev_ERROR.txt`:
+El `apply` del módulo `terraform-aws-modules/s3-bucket/aws` no puede completarse en esta cuenta de AWS Academy porque su política de control de servicios (SCP `<scp_policy_id>`) **deniega explícitamente `s3:GetBucketObjectLockConfiguration`**, y el provider `aws` 5.100 lee esa configuración al gestionar cualquier `aws_s3_bucket`. El error real quedó en `evidencias/registros/05_apply_dev_ERROR.txt`:
 
 ```
-Error: reading S3 Bucket (finpay-core-dev-cb-927654471292) object lock configuration: operation error S3: GetObjectLockConfiguration, https response error StatusCode: 403, ... api error AccessDenied: ... is not authorized to perform: s3:GetBucketObjectLockConfiguration ... with an explicit deny in a service control policy: arn:aws:organizations::148218674121:policy/o-q117dr5lql/service_control_policy/p-h37ip19e
+Error: reading S3 Bucket (finpay-core-dev-cb-<account_id>) object lock configuration: operation error S3: GetObjectLockConfiguration, https response error StatusCode: 403, ... api error AccessDenied: ... is not authorized to perform: s3:GetBucketObjectLockConfiguration ... with an explicit deny in a service control policy: arn:aws:organizations::<org_id>:policy/<org_id>/service_control_policy/<scp_policy_id>
 ```
 
 El código del proyecto y del módulo no se modificó por esta limitación. El bucket creado quedó ilegible para Terraform, por lo que se retiró del estado (`05b_state_rm_bucket.txt`) y se eliminó (`05c_delete_bucket.txt`). En una cuenta sin esa SCP el mismo código aplica el bucket con versionamiento, cifrado AES256 y bloqueo de acceso público.
@@ -209,7 +211,7 @@ El script `scripts/ejecucion_aws.sh` contiene la secuencia prevista completa (bu
 | `terraform fmt -check -recursive` | sin diferencias |
 | `terraform init -backend=false` | módulo S3 4.11.0 descargado |
 | `terraform validate` | **Success! The configuration is valid.** |
-| Bucket del estado (cuenta 927654471292) | versionamiento `Enabled` y cifrado `AES256` verificados |
+| Bucket del estado (cuenta <account_id>) | versionamiento `Enabled` y cifrado `AES256` verificados |
 | `terraform init -migrate-state -backend-config="bucket=..."` | backend S3 configurado con éxito |
 | `terraform plan` dev / prod | `20 to add` / `25 to add` |
 | `terraform apply` dev | 16 recursos creados; se detiene en el bucket del módulo S3 por la SCP del laboratorio (ver arriba) |
