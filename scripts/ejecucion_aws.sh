@@ -101,8 +101,12 @@ run_ev "$E/06_alarmas.txt" aws cloudwatch describe-alarms \
   --query "MetricAlarms[?starts_with(AlarmName,'finpay')].[AlarmName,StateValue]" --output text
 
 echo "== 7. Prueba de drift (solo recursos FinPay Core en dev) =="
+# La instancia app (aws_instance.app) tiene Name = finpay-core-dev-cb-app.
+# La API comparte Owner/Project/Environment, por eso se agrega el filtro por Name
+# para seleccionar solo la instancia app y no tocar la API.
 FILTROS_DRIFT=("Name=tag:Owner,Values=cb" "Name=tag:Project,Values=finpay-core" \
-               "Name=tag:Environment,Values=dev" "Name=instance-state-name,Values=running")
+               "Name=tag:Environment,Values=dev" "Name=instance-state-name,Values=running" \
+               "Name=tag:Name,Values=finpay-core-dev-cb-app")
 run_ev "$E/07_id_instancia.txt" aws ec2 describe-instances --filters "${FILTROS_DRIFT[@]}" \
   --query "Reservations[].Instances[].InstanceId" --output text
 # Se exige exactamente una instancia: con 0 o mas de 1 no se modifica nada.
@@ -111,7 +115,7 @@ NUM_INSTANCIAS=$(printf '%s\n' "$IDS_ENCONTRADOS" | grep -c . || true)
 if [ "$NUM_INSTANCIAS" -ne 1 ]; then
   {
     echo "Guardia de la prueba de drift: se encontraron ${NUM_INSTANCIAS} instancias."
-    echo "Filtros: Owner=cb, Project=finpay-core, Environment=dev, estado=running"
+    echo "Filtros: Owner=cb, Project=finpay-core, Environment=dev, estado=running, Name=finpay-core-dev-cb-app"
     echo "No se modifico ninguna instancia."
     echo "IDs encontrados:"
     printf '%s\n' "$IDS_ENCONTRADOS"
