@@ -105,8 +105,22 @@ FILTROS_DRIFT=("Name=tag:Owner,Values=cb" "Name=tag:Project,Values=finpay-core" 
                "Name=tag:Environment,Values=dev" "Name=instance-state-name,Values=running")
 run_ev "$E/07_id_instancia.txt" aws ec2 describe-instances --filters "${FILTROS_DRIFT[@]}" \
   --query "Reservations[].Instances[].InstanceId" --output text
-ID=$(tr -d '[:space:]' < "$E/07_id_instancia.txt")
-[ -n "$ID" ] || { echo "ERROR: no se encontro la instancia FinPay Core en dev para la prueba de drift"; exit 1; }
+# Se exige exactamente una instancia: con 0 o mas de 1 no se modifica nada.
+IDS_ENCONTRADOS=$(tr -s '[:space:]' '\n' < "$E/07_id_instancia.txt" | sed '/^$/d')
+NUM_INSTANCIAS=$(printf '%s\n' "$IDS_ENCONTRADOS" | grep -c . || true)
+if [ "$NUM_INSTANCIAS" -ne 1 ]; then
+  {
+    echo "Guardia de la prueba de drift: se encontraron ${NUM_INSTANCIAS} instancias."
+    echo "Filtros: Owner=cb, Project=finpay-core, Environment=dev, estado=running"
+    echo "No se modifico ninguna instancia."
+    echo "IDs encontrados:"
+    printf '%s\n' "$IDS_ENCONTRADOS"
+  } > "$E/07_guardia_ERROR.txt"
+  echo "ERROR: se esperaba exactamente 1 instancia FinPay Core en dev y se encontraron ${NUM_INSTANCIAS}; no se realizan cambios."
+  exit 1
+fi
+ID="$IDS_ENCONTRADOS"
+echo "Instancia unica para la prueba de drift: $ID"
 
 run_ev "$E/07_drift_manual.txt" aws ec2 create-tags --resources "$ID" --tags Key=Name,Value="finpay-drift-cb"
 run_ev "$E/07_plan_drift.txt" terraform plan -var="ambiente=dev" -input=false -no-color
@@ -115,5 +129,13 @@ run_ev "$E/07_plan_post_correccion.txt" terraform plan -var="ambiente=dev" -inpu
 
 echo "== 8. Destruccion =="
 run_ev "$E/08_destroy.txt" terraform destroy -var="ambiente=dev" -input=false -no-color -auto-approve
+
+echo "== 9. Estado real de las instancias despues del destroy =="
+run_ev "$E/08_ec2_restantes.txt" aws ec2 describe-instances \
+  --filters "Name=tag:Owner,Values=cb" "Name=tag:Project,Values=finpay-core" "Name=tag:Environment,Values=dev" \
+  --query "Reservations[].Instances[].[InstanceId,State.Name,StateTransitionReason,Tags[?Key=='Name']|[0].Value]" \
+  --output text
+ESTADOS=$(cut -f2 "$E/08_ec2_restantes.txt" | sort -u | paste -sd, -)
+echo "Estados informados por AWS: $ESTADOS"
 
 echo "Listo. Revisa las salidas reales en $E"

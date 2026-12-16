@@ -103,8 +103,8 @@ Ejecutado con credenciales vigentes de AWS Academy (cuenta `927654471292`, rol `
 | `terraform plan -var="ambiente=prod"` | `Plan: 25 to add, 0 to change, 0 to destroy` | `04_plan_prod.txt` |
 | `terraform apply` (dev) | 16 recursos creados; se detiene al leer el bucket del módulo S3 (ver limitación) | `05_apply_dev_ERROR.txt`, `06_state_list.txt` |
 | Verificación en AWS | `finpay-core-dev-cb-app` running t3.micro, IP pública `34.201.217.84`; `finpay-core-dev-cb-api` running, sin IP pública, IP privada `10.10.11.65` | `06_ec2.txt`, `06_outputs.txt` |
-| Prueba de drift | cambio manual de la etiqueta `Name` → `Plan: 4 to add, 1 to change`; `apply` corrige 1 recurso; plan siguiente `0 to change` | `07_id_instancia.txt`, `07_plan_drift.txt`, `07_apply_correccion.txt`, `07_plan_post_correccion.txt` |
-| `terraform destroy` | **Destroy complete! Resources: 16 destroyed.**; estado vacío; instancias `terminated` | `08_destroy.txt`, `08_state_post_destroy.txt` |
+| Prueba de drift | cambio manual de la etiqueta `Name` → `Plan: 4 to add, 1 to change`; `apply` corrige 1 recurso; plan siguiente `0 to change`. El script exige exactamente una instancia antes de modificarla | `07_id_instancia.txt`, `07_plan_drift.txt`, `07_apply_correccion.txt`, `07_plan_post_correccion.txt` |
+| `terraform destroy` | **Destroy complete! Resources: 16 destroyed.**; estado vacío; ambas instancias en estado `terminated` (verificado con `aws ec2 describe-instances`) | `08_destroy.txt`, `08_state_post_destroy.txt`, `08_ec2_restantes.txt` |
 
 ### Limitación del laboratorio (SCP)
 
@@ -188,7 +188,7 @@ Todo el procedimiento está automatizado en `scripts/ejecucion_aws.sh` (misma se
 | Monitoreo sin recolección real | el Log Group solo es el destino: se agrega `user_data` que instala y configura el agente de CloudWatch cuando el monitoreo está activo, y una alarma de CPU sobre la métrica nativa `CPUUtilization`; el agente se ejecuta con un rol e instance profile de IAM de permisos mínimos (`logs:CreateLogStream` y `logs:PutLogEvents` sobre el Log Group) |
 | API interna expuesta | La instancia API vive en una subred privada nueva (sin ruta a Internet, sin IP pública) y el SG solo acepta 8080 desde 10.0.0.0/8; validación que impide `cidr_api = 0.0.0.0/0` |
 | Script sin detención ante errores | `set -euo pipefail`: cada paso guarda su evidencia en `evidencias/registros/` solo si el comando terminó bien; si falla deja `*_ERROR.txt` y el script se detiene |
-| Prueba de drift con filtro insuficiente | La búsqueda de la instancia filtra por `Owner=cb`, `Project=finpay-core`, `Environment=dev` y estado `running`, para no tocar recursos ajenos |
+| Prueba de drift con filtro insuficiente | La búsqueda de la instancia filtra por `Owner=cb`, `Project=finpay-core`, `Environment=dev` y estado `running`, para no tocar recursos ajenos; además se comprueba que exista exactamente una instancia y, si hay cero o más de una, el script se detiene sin crear etiquetas (`07_guardia_ERROR.txt`) |
 
 ## 📌 Funciones internas aplicadas
 
@@ -214,4 +214,4 @@ Todo el procedimiento está automatizado en `scripts/ejecucion_aws.sh` (misma se
 | `terraform plan` dev / prod | `20 to add` / `25 to add` |
 | `terraform apply` dev | 16 recursos creados; se detiene en el bucket del módulo S3 por la SCP del laboratorio (ver arriba) |
 | Prueba de drift | detectado (`1 to change`), corregido con `apply` y confirmado (`0 to change`) |
-| `terraform destroy` | **16 recursos destruidos**, estado vacío |
+| `terraform destroy` | **16 recursos destruidos**, estado vacío; ambas instancias en estado `terminated` según `08_ec2_restantes.txt` |

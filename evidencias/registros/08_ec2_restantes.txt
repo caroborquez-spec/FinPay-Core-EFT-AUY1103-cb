@@ -1,1 +1,2 @@
-i-0d5a36eb3fd0762fa	i-0b2d725ee34cc2106
+i-0d5a36eb3fd0762fa	terminated	User initiated (2026-12-16 01:06:54 GMT)	finpay-core-dev-cb-app
+i-0b2d725ee34cc2106	terminated	User initiated (2026-12-16 01:06:54 GMT)	finpay-core-dev-cb-api
