@@ -1,0 +1,4 @@
+{
+    "Location": "/tfstate-finpay-core-cb-927654471292",
+    "BucketArn": "arn:aws:s3:::tfstate-finpay-core-cb-927654471292"
+}

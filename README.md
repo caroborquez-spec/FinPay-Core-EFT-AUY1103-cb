@@ -66,7 +66,7 @@ terraform plan -var="ambiente=prod"
 |---|---|---|
 | Terraform | **>= 1.10.0** | `use_lockfile = true` del backend S3 (Terraform 1.10+) |
 | AWS CLI | v2 | Crear el bucket del estado y verificar recursos |
-| AWS Academy | credenciales vigentes | El despliegue real está pendiente (ver abajo) |
+| AWS Academy | credenciales vigentes | Ejecución real registrada el 16-dic-2026; la SCP del laboratorio bloquea el bucket del módulo S3 (ver abajo) |
 
 Instalación de Terraform en la instancia Ubuntu:
 
@@ -87,20 +87,38 @@ El caso original del docente define **una** instancia EC2 (`aws_instance.app`), 
 - **Tabla de rutas pública** con `0.0.0.0/0` al Internet Gateway, necesaria para la conectividad del portal.
 - **Alarma de CPU y agente de CloudWatch** (monitoreo).
 - **Sufijo de cuenta** en los nombres de bucket para unicidad global.
+- **Rol e instance profile de IAM** (`aws_iam_role`, `aws_iam_role_policy`, `aws_iam_instance_profile`) con permisos mínimos `logs:CreateLogStream` y `logs:PutLogEvents` sobre el Log Group, para que la instancia pueda enviar logs; se crea solo cuando el monitoreo está activo.
 
-## ⚠️ Estado de la ejecución en AWS: PENDIENTE
+## ✅ Ejecución real en AWS (16-dic-2026)
 
-El código fue validado (`terraform fmt -check` sin diferencias, `terraform validate` -> Success) pero **no hay evidencias de despliegue real**: las credenciales de AWS Academy estaban caducadas al cerrar (`ExpiredToken`) y tampoco se pudo ejecutar `terraform init -reconfigure` contra el backend S3. No hay capturas ni resultados simulados.
+Ejecutado con credenciales vigentes de AWS Academy (cuenta `927654471292`, rol `voclabs`, región `us-east-1`, Terraform 1.17.1) mediante `scripts/ejecucion_aws.sh`. Cada resultado está respaldado por la salida real guardada en `evidencias/registros/`.
 
-Pendiente para cuando haya credenciales vigentes (todo automatizado en `scripts/ejecucion_aws.sh`):
+| Paso | Resultado real | Evidencia |
+|---|---|---|
+| `terraform fmt -check -recursive` | sin diferencias | `03_fmt.txt` |
+| `terraform validate` | **Success! The configuration is valid.** | `03_validate.txt` |
+| Bucket del estado `tfstate-finpay-core-cb-927654471292` | creado o reutilizado; versionamiento `Enabled`; cifrado `AES256` (ambos verificados) | `01_*`, `01b_versioning.txt`, `01b_encryption.txt` |
+| `terraform init -migrate-state -backend-config="bucket=..."` | **Successfully configured the backend "s3"!** (módulo S3 4.11.0 descargado) | `02_init_migrate_state.txt` |
+| `terraform plan -var="ambiente=dev"` | `Plan: 20 to add, 0 to change, 0 to destroy` | `04_plan_dev.txt` |
+| `terraform plan -var="ambiente=prod"` | `Plan: 25 to add, 0 to change, 0 to destroy` | `04_plan_prod.txt` |
+| `terraform apply` (dev) | 16 recursos creados; se detiene al leer el bucket del módulo S3 (ver limitación) | `05_apply_dev_ERROR.txt`, `06_state_list.txt` |
+| Verificación en AWS | `finpay-core-dev-cb-app` running t3.micro, IP pública `34.201.217.84`; `finpay-core-dev-cb-api` running, sin IP pública, IP privada `10.10.11.65` | `06_ec2.txt`, `06_outputs.txt` |
+| Prueba de drift | cambio manual de la etiqueta `Name` → `Plan: 4 to add, 1 to change`; `apply` corrige 1 recurso; plan siguiente `0 to change` | `07_id_instancia.txt`, `07_plan_drift.txt`, `07_apply_correccion.txt`, `07_plan_post_correccion.txt` |
+| `terraform destroy` | **Destroy complete! Resources: 16 destroyed.**; estado vacío; instancias `terminated` | `08_destroy.txt`, `08_state_post_destroy.txt` |
 
-1. Crear el bucket del estado con sufijo de cuenta y activar versionamiento y cifrado.
-2. `terraform init -migrate-state -backend-config="bucket=tfstate-finpay-core-cb-<account_id>"`.
-3. `terraform plan -var="ambiente=dev"` y `-var="ambiente=prod"`.
-4. `terraform apply` del plan aprobado.
-5. Verificación de recursos: `state list`, `output`, `describe-*` y versionamiento del bucket de comprobantes.
-6. Prueba de drift: cambiar una etiqueta fuera de Terraform, ver el plan detectarlo y corregirlo con `apply`.
-7. `terraform destroy` al finalizar.
+### Limitación del laboratorio (SCP)
+
+El `apply` del módulo `terraform-aws-modules/s3-bucket/aws` no puede completarse en esta cuenta de AWS Academy porque su política de control de servicios (SCP `p-h37ip19e`) **deniega explícitamente `s3:GetBucketObjectLockConfiguration`**, y el provider `aws` 5.100 lee esa configuración al gestionar cualquier `aws_s3_bucket`. El error real quedó en `evidencias/registros/05_apply_dev_ERROR.txt`:
+
+```
+Error: reading S3 Bucket (finpay-core-dev-cb-927654471292) object lock configuration: operation error S3: GetObjectLockConfiguration, https response error StatusCode: 403, ... api error AccessDenied: ... is not authorized to perform: s3:GetBucketObjectLockConfiguration ... with an explicit deny in a service control policy: arn:aws:organizations::148218674121:policy/o-q117dr5lql/service_control_policy/p-h37ip19e
+```
+
+El código del proyecto y del módulo no se modificó por esta limitación. El bucket creado quedó ilegible para Terraform, por lo que se retiró del estado (`05b_state_rm_bucket.txt`) y se eliminó (`05c_delete_bucket.txt`). En una cuenta sin esa SCP el mismo código aplica el bucket con versionamiento, cifrado AES256 y bloqueo de acceso público.
+
+### Pendiente de verificar
+
+El monitoreo (Log Group, alarma de CPU, agente de CloudWatch, rol e instance profile de IAM con `logs:CreateLogStream` y `logs:PutLogEvents`) solo se activa en el perfil `prod`, que fue **planificado** (25 recursos) pero no aplicado. El envío real de logs y el estado de la alarma quedan pendientes de verificación en una cuenta sin la SCP anterior.
 
 ---
 
@@ -111,14 +129,23 @@ Pendiente para cuando haya credenciales vigentes (todo automatizado en `scripts/
 export AWS_ACCESS_KEY_ID=...
 export AWS_SECRET_ACCESS_KEY=...
 export AWS_SESSION_TOKEN=...
+export AWS_REGION=us-east-1
 export AWS_DEFAULT_REGION=us-east-1
 
-# 2. Bucket del estado remoto (una sola vez)
-aws s3api create-bucket --bucket tfstate-finpay-core-cb --region us-east-1
-aws s3api put-bucket-versioning --bucket tfstate-finpay-core-cb --versioning-configuration Status=Enabled
+# 2. Bucket del estado (nombre dinámico único a nivel global)
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+STATE_BUCKET="tfstate-finpay-core-cb-${ACCOUNT}"
+aws s3api head-bucket --bucket "$STATE_BUCKET" 2>/dev/null \
+  || aws s3api create-bucket --bucket "$STATE_BUCKET" --region us-east-1
+aws s3api put-bucket-versioning --bucket "$STATE_BUCKET" \
+  --versioning-configuration Status=Enabled
+aws s3api put-bucket-encryption --bucket "$STATE_BUCKET" \
+  --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+aws s3api get-bucket-versioning --bucket "$STATE_BUCKET"    # Status: Enabled
+aws s3api get-bucket-encryption --bucket "$STATE_BUCKET"    # SSEAlgorithm: AES256
 
-# 3. Inicializar con el backend S3
-terraform init -migrate-state
+# 3. Inicializar con el backend S3 (mismo nombre dinámico)
+terraform init -migrate-state -backend-config="bucket=${STATE_BUCKET}"
 
 # 4. Variables
 cp terraform.tfvars.example terraform.tfvars   # editar si se requiere
@@ -137,6 +164,8 @@ terraform state list
 terraform output
 ```
 
+Todo el procedimiento está automatizado en `scripts/ejecucion_aws.sh` (misma secuencia, con `set -euo pipefail` y evidencias solo cuando el comando termina bien).
+
 ---
 
 ## 🔧 Correcciones aplicadas sobre el caso original
@@ -147,7 +176,7 @@ terraform output
 | AMI fija `ami-00000000invalid` | `data.aws_ami.amazon_linux.id` vía `locals.ami_id` |
 | Output `aws_instance.web_server` inexistente | `aws_instance.app.public_ip` |
 | `data.tf` comentado | `aws_availability_zones` + `aws_ami` completados y usados |
-| `backend.tf` comentado | Backend S3 activo (`tfstate-finpay-core-cb`, `encrypt`, `use_lockfile`) |
+| `backend.tf` comentado | Backend S3 activo (`encrypt`, `use_lockfile` y `required_version >= 1.10.0`); el bucket es dinámico (`tfstate-finpay-core-cb-<cuenta>`) y se entrega con `-backend-config` |
 | Security Groups repetidos | Módulo local `./modules/security_group` con `for_each` |
 | Conectividad pública incompleta | Tabla de rutas `aws_route_table.public` con ruta `0.0.0.0/0` al IGW y asociación a cada subred (`aws_route_table_association.public`) |
 | `api_gateway` sin uso | Segunda instancia `aws_instance.api` (ampliación propia) en una **subred privada**, con el SG `api_gateway` (8080, solo 10.0.0.0/8) y sin IP pública: es el servicio interno de conciliación |
@@ -155,9 +184,11 @@ terraform output
 | `slice()` sin protección | `slice(..., 0, min(2, length(...)))` más el `check "zonas_suficientes"` para avisar si la región tiene menos de dos zonas |
 | TODO de variables | `puerto_web`, `puerto_api`, `cidr_web`, `cidr_api`, `instance_types`, `habilitar_backup`, `habilitar_monitoreo` |
 | Bucket de comprobantes con nombre global | `bucket = local.bucket_comprobantes` = `finpay-core-<ambiente>-cb-<account_id>` (sufijo de la cuenta) |
-| Bucket del estado con nombre global | por defecto `tfstate-finpay-core-cb`; si está tomado, `tfstate-finpay-core-cb-<account_id>` vía `-backend-config` (documentado en `backend.tf`) |
-| Monitoreo sin recolección real | el Log Group solo es el destino: se agrega `user_data` que instala y configura el agente de CloudWatch cuando el monitoreo está activo, y una alarma de CPU sobre la métrica nativa `CPUUtilization` |
+| Bucket del estado con nombre global | nombre único `tfstate-finpay-core-cb-<account_id>` entregado siempre con `-backend-config="bucket=..."`; el script comprueba con `head-bucket` si existe antes de crearlo y verifica versionamiento y cifrado |
+| Monitoreo sin recolección real | el Log Group solo es el destino: se agrega `user_data` que instala y configura el agente de CloudWatch cuando el monitoreo está activo, y una alarma de CPU sobre la métrica nativa `CPUUtilization`; el agente se ejecuta con un rol e instance profile de IAM de permisos mínimos (`logs:CreateLogStream` y `logs:PutLogEvents` sobre el Log Group) |
 | API interna expuesta | La instancia API vive en una subred privada nueva (sin ruta a Internet, sin IP pública) y el SG solo acepta 8080 desde 10.0.0.0/8; validación que impide `cidr_api = 0.0.0.0/0` |
+| Script sin detención ante errores | `set -euo pipefail`: cada paso guarda su evidencia en `evidencias/registros/` solo si el comando terminó bien; si falla deja `*_ERROR.txt` y el script se detiene |
+| Prueba de drift con filtro insuficiente | La búsqueda de la instancia filtra por `Owner=cb`, `Project=finpay-core`, `Environment=dev` y estado `running`, para no tocar recursos ajenos |
 
 ## 📌 Funciones internas aplicadas
 
@@ -176,10 +207,11 @@ terraform output
 | Comprobación | Resultado |
 |---|---|
 | `terraform fmt -check -recursive` | sin diferencias |
-| `terraform init -backend=false` | Successfully initialized (módulo S3 4.11.0 descargado) |
+| `terraform init -backend=false` | módulo S3 4.11.0 descargado |
 | `terraform validate` | **Success! The configuration is valid.** |
-| `terraform init -reconfigure` (backend S3) | **Error: ExpiredToken** (credenciales de AWS Academy caducadas) |
-| `terraform plan -var="ambiente=dev"` | no ejecutable con el backend pendiente (mismo motivo) |
-
-Para completar la ejecución en AWS se entrega `scripts/ejecucion_aws.sh`, que ejecuta y guarda la salida real de cada paso:
-bucket del estado (único), `init -migrate-state`, `plan` dev y prod, `apply`, verificación de recursos, prueba de drift (cambio de etiqueta fuera de Terraform y corrección con `apply`) y `destroy`.
+| Bucket del estado (cuenta 927654471292) | versionamiento `Enabled` y cifrado `AES256` verificados |
+| `terraform init -migrate-state -backend-config="bucket=..."` | backend S3 configurado con éxito |
+| `terraform plan` dev / prod | `20 to add` / `25 to add` |
+| `terraform apply` dev | 16 recursos creados; se detiene en el bucket del módulo S3 por la SCP del laboratorio (ver arriba) |
+| Prueba de drift | detectado (`1 to change`), corregido con `apply` y confirmado (`0 to change`) |
+| `terraform destroy` | **16 recursos destruidos**, estado vacío |

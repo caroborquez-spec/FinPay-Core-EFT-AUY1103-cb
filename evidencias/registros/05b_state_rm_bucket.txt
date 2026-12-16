@@ -1,0 +1,2 @@
+Removed module.comprobantes.aws_s3_bucket.this[0]
+Successfully removed 1 resource instance(s).

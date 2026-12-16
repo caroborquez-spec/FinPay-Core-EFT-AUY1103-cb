@@ -1,0 +1,98 @@
+alarma_cpu = ""
+api_private_ip = "10.10.11.65"
+app_public_ip = "34.201.217.84"
+cw_role_arn = ""
+monitoreo_activo = false
+resumen = {
+  "ambiente" = "dev"
+  "monitoreo" = false
+  "owner" = "cb"
+  "proyecto" = "finpay-core"
+  "tipo" = "t3.micro"
+}
+route_table_public = "rtb-01d9e154c20d4fd5d"
+security_groups = {
+  "api_gateway" = "sg-0f7faba5b8294c28b"
+  "web_portal" = "sg-0a8c74edf9cc3cbf7"
+}
+subredes = {
+  "us-east-1a" = {
+    "arn" = "arn:aws:ec2:us-east-1:927654471292:subnet/subnet-07ffd77f39e570472"
+    "assign_ipv6_address_on_creation" = false
+    "availability_zone" = "us-east-1a"
+    "availability_zone_id" = "use1-az6"
+    "cidr_block" = "10.10.1.0/24"
+    "customer_owned_ipv4_pool" = ""
+    "enable_dns64" = false
+    "enable_lni_at_device_index" = 0
+    "enable_resource_name_dns_a_record_on_launch" = false
+    "enable_resource_name_dns_aaaa_record_on_launch" = false
+    "id" = "subnet-07ffd77f39e570472"
+    "ipv6_cidr_block" = ""
+    "ipv6_cidr_block_association_id" = ""
+    "ipv6_native" = false
+    "map_customer_owned_ip_on_launch" = false
+    "map_public_ip_on_launch" = true
+    "outpost_arn" = ""
+    "owner_id" = "927654471292"
+    "private_dns_hostname_type_on_launch" = "ip-name"
+    "tags" = tomap({
+      "Environment" = "dev"
+      "ManagedBy" = "Terraform"
+      "Name" = "finpay-core-dev-cb-public-us-east-1a"
+      "Owner" = "cb"
+      "Project" = "finpay-core"
+    })
+    "tags_all" = tomap({
+      "Environment" = "dev"
+      "ManagedBy" = "Terraform"
+      "Name" = "finpay-core-dev-cb-public-us-east-1a"
+      "Owner" = "cb"
+      "Project" = "finpay-core"
+    })
+    "timeouts" = null /* object */
+    "vpc_id" = "vpc-08175c54061fb8c21"
+  }
+  "us-east-1b" = {
+    "arn" = "arn:aws:ec2:us-east-1:927654471292:subnet/subnet-002fe2513717b0584"
+    "assign_ipv6_address_on_creation" = false
+    "availability_zone" = "us-east-1b"
+    "availability_zone_id" = "use1-az1"
+    "cidr_block" = "10.10.2.0/24"
+    "customer_owned_ipv4_pool" = ""
+    "enable_dns64" = false
+    "enable_lni_at_device_index" = 0
+    "enable_resource_name_dns_a_record_on_launch" = false
+    "enable_resource_name_dns_aaaa_record_on_launch" = false
+    "id" = "subnet-002fe2513717b0584"
+    "ipv6_cidr_block" = ""
+    "ipv6_cidr_block_association_id" = ""
+    "ipv6_native" = false
+    "map_customer_owned_ip_on_launch" = false
+    "map_public_ip_on_launch" = true
+    "outpost_arn" = ""
+    "owner_id" = "927654471292"
+    "private_dns_hostname_type_on_launch" = "ip-name"
+    "tags" = tomap({
+      "Environment" = "dev"
+      "ManagedBy" = "Terraform"
+      "Name" = "finpay-core-dev-cb-public-us-east-1b"
+      "Owner" = "cb"
+      "Project" = "finpay-core"
+    })
+    "tags_all" = tomap({
+      "Environment" = "dev"
+      "ManagedBy" = "Terraform"
+      "Name" = "finpay-core-dev-cb-public-us-east-1b"
+      "Owner" = "cb"
+      "Project" = "finpay-core"
+    })
+    "timeouts" = null /* object */
+    "vpc_id" = "vpc-08175c54061fb8c21"
+  }
+}
+subredes_privadas = {
+  "us-east-1a" = "10.10.10.0/24"
+  "us-east-1b" = "10.10.11.0/24"
+}
+vpc_id = "vpc-08175c54061fb8c21"

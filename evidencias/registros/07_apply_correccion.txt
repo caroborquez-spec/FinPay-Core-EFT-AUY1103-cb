@@ -1,0 +1,165 @@
+data.aws_availability_zones.available: Reading...
+data.aws_ami.amazon_linux: Reading...
+aws_vpc.main: Refreshing state... [id=vpc-08175c54061fb8c21]
+data.aws_availability_zones.available: Read complete after 0s [id=us-east-1]
+aws_subnet.public["us-east-1b"]: Refreshing state... [id=subnet-002fe2513717b0584]
+module.security_group["web_portal"].aws_security_group.this: Refreshing state... [id=sg-0a8c74edf9cc3cbf7]
+module.security_group["api_gateway"].aws_security_group.this: Refreshing state... [id=sg-0f7faba5b8294c28b]
+aws_subnet.public["us-east-1a"]: Refreshing state... [id=subnet-07ffd77f39e570472]
+data.aws_ami.amazon_linux: Read complete after 1s [id=ami-0590dd8431f7aba1d]
+aws_instance.app: Refreshing state... [id=i-0d5a36eb3fd0762fa]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place
+
+Terraform will perform the following actions:
+
+  # aws_instance.app will be updated in-place
+  ~ resource "aws_instance" "app" {
+        id                                   = "i-0d5a36eb3fd0762fa"
+      ~ tags                                 = {
+            "Environment" = "dev"
+            "ManagedBy"   = "Terraform"
+          ~ "Name"        = "finpay-drift-cb" -> "finpay-core-dev-cb-app"
+            "Owner"       = "cb"
+            "Project"     = "finpay-core"
+        }
+      ~ tags_all                             = {
+          ~ "Name"        = "finpay-drift-cb" -> "finpay-core-dev-cb-app"
+            # (4 unchanged elements hidden)
+        }
+        # (39 unchanged attributes hidden)
+
+        # (8 unchanged blocks hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+aws_instance.app: Modifying... [id=i-0d5a36eb3fd0762fa]
+aws_instance.app: Modifications complete after 2s [id=i-0d5a36eb3fd0762fa]
+
+Warning: Resource targeting is in effect
+
+You are creating a plan with the -target option, which means that the result
+of this plan may not represent all of the changes requested by the current
+configuration.
+
+The -target option is not for routine use, and is provided only for
+exceptional situations such as recovering from errors or mistakes, or when
+Terraform specifically suggests to use it as part of an error message.
+
+Warning: Applied changes may be incomplete
+
+The plan was created with the -target option in effect, so some changes
+requested in the configuration may have been ignored and the output values
+may not be fully updated. Run the following command to verify that no other
+changes are pending:
+    terraform plan
+
+Note that the -target option is not suitable for routine use, and is provided
+only for exceptional situations such as recovering from errors or mistakes,
+or when Terraform specifically suggests to use it as part of an error
+message.
+
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+
+Outputs:
+
+alarma_cpu = ""
+api_private_ip = "10.10.11.65"
+app_public_ip = "34.201.217.84"
+cw_role_arn = ""
+monitoreo_activo = false
+resumen = {
+  "ambiente" = "dev"
+  "monitoreo" = false
+  "owner" = "cb"
+  "proyecto" = "finpay-core"
+  "tipo" = "t3.micro"
+}
+route_table_public = "rtb-01d9e154c20d4fd5d"
+security_groups = {
+  "api_gateway" = "sg-0f7faba5b8294c28b"
+  "web_portal" = "sg-0a8c74edf9cc3cbf7"
+}
+subredes = {
+  "us-east-1a" = {
+    "arn" = "arn:aws:ec2:us-east-1:927654471292:subnet/subnet-07ffd77f39e570472"
+    "assign_ipv6_address_on_creation" = false
+    "availability_zone" = "us-east-1a"
+    "availability_zone_id" = "use1-az6"
+    "cidr_block" = "10.10.1.0/24"
+    "customer_owned_ipv4_pool" = ""
+    "enable_dns64" = false
+    "enable_lni_at_device_index" = 0
+    "enable_resource_name_dns_a_record_on_launch" = false
+    "enable_resource_name_dns_aaaa_record_on_launch" = false
+    "id" = "subnet-07ffd77f39e570472"
+    "ipv6_cidr_block" = ""
+    "ipv6_cidr_block_association_id" = ""
+    "ipv6_native" = false
+    "map_customer_owned_ip_on_launch" = false
+    "map_public_ip_on_launch" = true
+    "outpost_arn" = ""
+    "owner_id" = "927654471292"
+    "private_dns_hostname_type_on_launch" = "ip-name"
+    "tags" = tomap({
+      "Environment" = "dev"
+      "ManagedBy" = "Terraform"
+      "Name" = "finpay-core-dev-cb-public-us-east-1a"
+      "Owner" = "cb"
+      "Project" = "finpay-core"
+    })
+    "tags_all" = tomap({
+      "Environment" = "dev"
+      "ManagedBy" = "Terraform"
+      "Name" = "finpay-core-dev-cb-public-us-east-1a"
+      "Owner" = "cb"
+      "Project" = "finpay-core"
+    })
+    "timeouts" = null /* object */
+    "vpc_id" = "vpc-08175c54061fb8c21"
+  }
+  "us-east-1b" = {
+    "arn" = "arn:aws:ec2:us-east-1:927654471292:subnet/subnet-002fe2513717b0584"
+    "assign_ipv6_address_on_creation" = false
+    "availability_zone" = "us-east-1b"
+    "availability_zone_id" = "use1-az1"
+    "cidr_block" = "10.10.2.0/24"
+    "customer_owned_ipv4_pool" = ""
+    "enable_dns64" = false
+    "enable_lni_at_device_index" = 0
+    "enable_resource_name_dns_a_record_on_launch" = false
+    "enable_resource_name_dns_aaaa_record_on_launch" = false
+    "id" = "subnet-002fe2513717b0584"
+    "ipv6_cidr_block" = ""
+    "ipv6_cidr_block_association_id" = ""
+    "ipv6_native" = false
+    "map_customer_owned_ip_on_launch" = false
+    "map_public_ip_on_launch" = true
+    "outpost_arn" = ""
+    "owner_id" = "927654471292"
+    "private_dns_hostname_type_on_launch" = "ip-name"
+    "tags" = tomap({
+      "Environment" = "dev"
+      "ManagedBy" = "Terraform"
+      "Name" = "finpay-core-dev-cb-public-us-east-1b"
+      "Owner" = "cb"
+      "Project" = "finpay-core"
+    })
+    "tags_all" = tomap({
+      "Environment" = "dev"
+      "ManagedBy" = "Terraform"
+      "Name" = "finpay-core-dev-cb-public-us-east-1b"
+      "Owner" = "cb"
+      "Project" = "finpay-core"
+    })
+    "timeouts" = null /* object */
+    "vpc_id" = "vpc-08175c54061fb8c21"
+  }
+}
+subredes_privadas = {
+  "us-east-1a" = "10.10.10.0/24"
+  "us-east-1b" = "10.10.11.0/24"
+}
+vpc_id = "vpc-08175c54061fb8c21"

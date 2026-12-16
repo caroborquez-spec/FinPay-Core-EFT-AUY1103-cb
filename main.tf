@@ -114,6 +114,7 @@ resource "aws_instance" "app" {
   subnet_id              = aws_subnet.public[local.zonas[0]].id
   vpc_security_group_ids = [module.security_group["web_portal"].sg_id]
   user_data              = local.user_data_monitoreo
+  iam_instance_profile   = local.monitoreo_activo ? aws_iam_instance_profile.cw[0].name : null
 
   tags = merge(local.tags_comunes, { Name = format("%s-app", local.prefijo) })
 }
@@ -169,6 +170,58 @@ resource "aws_cloudwatch_metric_alarm" "cpu_app" {
   }
 
   tags = local.tags_comunes
+}
+
+# ----------------------------------------------------------------------------
+# Permisos minimos para que la instancia envie logs a CloudWatch Logs
+# (rol + instance profile solo si el monitoreo esta activo)
+# ----------------------------------------------------------------------------
+
+data "aws_iam_policy_document" "cw_assume" {
+  count = local.monitoreo_activo ? 1 : 0
+
+  statement {
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["ec2.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "cw" {
+  count = local.monitoreo_activo ? 1 : 0
+
+  name               = format("%s-cw-role", local.prefijo)
+  assume_role_policy = data.aws_iam_policy_document.cw_assume[0].json
+
+  tags = merge(local.tags_comunes, { Name = format("%s-cw-role", local.prefijo) })
+}
+
+resource "aws_iam_role_policy" "cw" {
+  count = local.monitoreo_activo ? 1 : 0
+
+  name = format("%s-cw-logs", local.prefijo)
+  role = aws_iam_role.cw[0].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = [format("%s:*", aws_cloudwatch_log_group.finpay[0].arn)]
+      }
+    ]
+  })
+}
+
+resource "aws_iam_instance_profile" "cw" {
+  count = local.monitoreo_activo ? 1 : 0
+
+  name = format("%s-cw-profile", local.prefijo)
+  role = aws_iam_role.cw[0].name
 }
 
 # ==============================================================================

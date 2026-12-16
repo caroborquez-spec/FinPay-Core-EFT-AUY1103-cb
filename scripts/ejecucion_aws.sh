@@ -4,68 +4,116 @@
 # Uso:  bash scripts/ejecucion_aws.sh
 # Requiere credenciales vigentes en el entorno:
 #   export AWS_ACCESS_KEY_ID=...  AWS_SECRET_ACCESS_KEY=...  AWS_SESSION_TOKEN=...
-# Cada paso deja su salida real en evidencias/registros/
+#
+# Cada paso guarda su salida real en evidencias/registros/ SOLO si el comando
+# termino con exito. Si un comando falla, la salida se guarda en un archivo
+# *_ERROR.txt y el script se detiene (set -euo pipefail).
 # =============================================================================
-set -uo pipefail
+set -euo pipefail
+
+# Region base del proyecto (FinPay Core): us-east-1
+export AWS_REGION="us-east-1"
+export AWS_DEFAULT_REGION="us-east-1"
+
 cd "$(dirname "$0")/.."
 E="evidencias/registros"
 mkdir -p "$E"
 
-echo "== 0. Requisitos: Terraform >= 1.10.0 y cuenta =="
-TFVER=$(terraform version -json 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin)['terraform_version'])" 2>/dev/null || terraform version | head -1)
+# --- utilidades -------------------------------------------------------------
+# run_ev <archivo_evidencia> <comando> [args...]
+run_ev() {
+  local destino="$1"; shift
+  local tmp
+  tmp="$(mktemp)"
+  echo "\$ $*"
+  if "$@" >"$tmp" 2>&1; then
+    mv "$tmp" "$destino"
+    echo "  OK -> $destino"
+  else
+    local rc=$?
+    mv "$tmp" "${destino%.txt}_ERROR.txt"
+    echo "  FALLO (codigo $rc) -> ${destino%.txt}_ERROR.txt"
+    exit "$rc"
+  fi
+}
+
+echo "== 0. Requisitos: Terraform >= 1.10.0 =="
+TFVER=$(terraform version -json 2>/dev/null | python3 -c "import sys,json;print(json.load(sys.stdin)['terraform_version'])" 2>/dev/null || terraform version | head -1 | awk '{print $2}')
 echo "Terraform: $TFVER"
 case "$TFVER" in
   0.*|1.[0-9].*) echo "ERROR: se requiere Terraform >= 1.10.0 por use_lockfile"; exit 1 ;;
 esac
 
 echo "== 0b. Identidad y cuenta =="
-ACCOUNT=$(aws sts get-caller-identity --query Account --output text | tee "$E/00_cuenta.txt")
+run_ev "$E/00_cuenta.txt" aws sts get-caller-identity --query Account --output text
+ACCOUNT=$(tr -d '[:space:]' < "$E/00_cuenta.txt")
 echo "Cuenta: $ACCOUNT"
+[ -n "$ACCOUNT" ] && [ "$ACCOUNT" != "None" ] || { echo "ERROR: no se pudo obtener la cuenta"; exit 1; }
 
-echo "== 1. Bucket del estado (unico) y versionamiento/cifrado =="
+echo "== 1. Bucket del estado (nombre unico con la cuenta) =="
 STATE_BUCKET="tfstate-finpay-core-cb-${ACCOUNT}"
-aws s3api create-bucket --bucket "$STATE_BUCKET" --region us-east-1 2>&1 | tee "$E/01_bucket_estado.txt"
-aws s3api put-bucket-versioning --bucket "$STATE_BUCKET" \
-  --versioning-configuration Status=Enabled 2>&1 | tee -a "$E/01_bucket_estado.txt"
-aws s3api put-bucket-encryption --bucket "$STATE_BUCKET" \
-  --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}' 2>&1 | tee -a "$E/01_bucket_estado.txt"
-aws s3api get-bucket-versioning --bucket "$STATE_BUCKET" 2>&1 | tee "$E/01b_versioning.txt"
+echo "Bucket del estado: $STATE_BUCKET"
 
-echo "== 2. Inicializacion con migracion de estado =="
-terraform init -migrate-state -input=false \
-  -backend-config="bucket=${STATE_BUCKET}" 2>&1 | tee "$E/02_init_migrate_state.txt"
+# Creacion segura: si el bucket ya existe y es nuestro, no se recrea.
+if aws s3api head-bucket --bucket "$STATE_BUCKET" 2>/dev/null; then
+  echo "El bucket ya existe: se reutiliza sin recrearlo."
+  echo "bucket existente: $STATE_BUCKET" > "$E/01_bucket_estado.txt"
+else
+  run_ev "$E/01_bucket_estado.txt" aws s3api create-bucket --bucket "$STATE_BUCKET" --region us-east-1
+fi
+
+run_ev "$E/01_versioning_put.txt" aws s3api put-bucket-versioning \
+  --bucket "$STATE_BUCKET" --versioning-configuration Status=Enabled
+run_ev "$E/01_encryption_put.txt" aws s3api put-bucket-encryption \
+  --bucket "$STATE_BUCKET" \
+  --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+
+run_ev "$E/01b_versioning.txt" aws s3api get-bucket-versioning --bucket "$STATE_BUCKET"
+grep -q '"Enabled"' "$E/01b_versioning.txt" || { echo "ERROR: el bucket no tiene versionamiento habilitado"; exit 1; }
+run_ev "$E/01b_encryption.txt" aws s3api get-bucket-encryption --bucket "$STATE_BUCKET"
+grep -q 'AES256' "$E/01b_encryption.txt" || { echo "ERROR: el bucket no tiene cifrado AES256 habilitado"; exit 1; }
+echo "Bucket del estado verificado: versionamiento y cifrado activos."
+
+echo "== 2. Inicializacion con migracion de estado (mismo bucket dinamico) =="
+run_ev "$E/02_init_migrate_state.txt" terraform init -migrate-state -input=false \
+  -backend-config="bucket=${STATE_BUCKET}"
 
 echo "== 3. Formato y validacion =="
-terraform fmt -check -recursive 2>&1 | tee "$E/03_fmt.txt"
-terraform validate 2>&1 | tee "$E/03_validate.txt"
+run_ev "$E/03_fmt.txt" terraform fmt -check -recursive
+run_ev "$E/03_validate.txt" terraform validate
 
 echo "== 4. Plan dev y prod =="
-terraform plan -var="ambiente=dev"  -input=false -no-color -out=dev.tfplan  2>&1 | tee "$E/04_plan_dev.txt"
-terraform plan -var="ambiente=prod" -input=false -no-color -out=prod.tfplan 2>&1 | tee "$E/04_plan_prod.txt"
+run_ev "$E/04_plan_dev.txt"  terraform plan -var="ambiente=dev"  -input=false -no-color -out=dev.tfplan
+run_ev "$E/04_plan_prod.txt" terraform plan -var="ambiente=prod" -input=false -no-color -out=prod.tfplan
 
-echo "== 5. Apply dev =="
-terraform apply -input=false -no-color -auto-approve dev.tfplan 2>&1 | tee "$E/05_apply_dev.txt"
+echo "== 5. Apply del plan dev =="
+run_ev "$E/05_apply_dev.txt" terraform apply -input=false -no-color -auto-approve dev.tfplan
 
 echo "== 6. Verificacion de recursos =="
-terraform state list 2>&1 | tee "$E/06_state_list.txt"
-terraform output -no-color 2>&1 | tee "$E/06_outputs.txt"
-aws ec2 describe-instances --filters "Name=tag:Owner,Values=cb" \
+run_ev "$E/06_state_list.txt" terraform state list
+run_ev "$E/06_outputs.txt"    terraform output -no-color
+run_ev "$E/06_ec2.txt" aws ec2 describe-instances \
+  --filters "Name=tag:Owner,Values=cb" "Name=tag:Project,Values=finpay-core" "Name=tag:Environment,Values=dev" \
   --query "Reservations[].Instances[].[Tags[?Key=='Name']|[0].Value,State.Name,InstanceType,PublicIpAddress]" \
-  --output text 2>&1 | tee "$E/06_ec2.txt"
-aws s3api get-bucket-versioning --bucket "finpay-core-dev-cb-${ACCOUNT}" 2>&1 | tee "$E/06_s3_versioning.txt"
-aws cloudwatch describe-alarms --query "MetricAlarms[?starts_with(AlarmName,'finpay')].[AlarmName,StateValue]" --output text 2>&1 | tee "$E/06_alarmas.txt"
+  --output text
+run_ev "$E/06_s3_versioning.txt" aws s3api get-bucket-versioning --bucket "finpay-core-dev-cb-${ACCOUNT}"
+run_ev "$E/06_alarmas.txt" aws cloudwatch describe-alarms \
+  --query "MetricAlarms[?starts_with(AlarmName,'finpay')].[AlarmName,StateValue]" --output text
 
-echo "== 7. Prueba de drift =="
-# Cambia una etiqueta fuera de Terraform y observa que el plan la detecta
-ID=$(aws ec2 describe-instances --filters "Name=tag:Owner,Values=cb" "Name=instance-state-name,Values=running" \
-  --query "Reservations[0].Instances[0].InstanceId" --output text)
-aws ec2 create-tags --resources "$ID" --tags Key=Name,Value="finpay-drift-cb" 2>&1 | tee "$E/07_drift_manual.txt"
-terraform plan -var="ambiente=dev" -input=false -no-color 2>&1 | tee "$E/07_plan_drift.txt"
-# terraform apply devuelve la etiqueta a su estado declarado
-terraform apply -var="ambiente=dev" -input=false -no-color -auto-approve 2>&1 | tee "$E/07_apply_correccion.txt"
-terraform plan -var="ambiente=dev" -input=false -no-color 2>&1 | tee "$E/07_plan_post_correccion.txt"
+echo "== 7. Prueba de drift (solo recursos FinPay Core en dev) =="
+FILTROS_DRIFT=("Name=tag:Owner,Values=cb" "Name=tag:Project,Values=finpay-core" \
+               "Name=tag:Environment,Values=dev" "Name=instance-state-name,Values=running")
+run_ev "$E/07_id_instancia.txt" aws ec2 describe-instances --filters "${FILTROS_DRIFT[@]}" \
+  --query "Reservations[].Instances[].InstanceId" --output text
+ID=$(tr -d '[:space:]' < "$E/07_id_instancia.txt")
+[ -n "$ID" ] || { echo "ERROR: no se encontro la instancia FinPay Core en dev para la prueba de drift"; exit 1; }
+
+run_ev "$E/07_drift_manual.txt" aws ec2 create-tags --resources "$ID" --tags Key=Name,Value="finpay-drift-cb"
+run_ev "$E/07_plan_drift.txt" terraform plan -var="ambiente=dev" -input=false -no-color
+run_ev "$E/07_apply_correccion.txt" terraform apply -var="ambiente=dev" -input=false -no-color -auto-approve
+run_ev "$E/07_plan_post_correccion.txt" terraform plan -var="ambiente=dev" -input=false -no-color
 
 echo "== 8. Destruccion =="
-terraform destroy -var="ambiente=dev" -input=false -no-color -auto-approve 2>&1 | tee "$E/08_destroy.txt"
+run_ev "$E/08_destroy.txt" terraform destroy -var="ambiente=dev" -input=false -no-color -auto-approve
 
 echo "Listo. Revisa las salidas reales en $E"

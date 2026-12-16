@@ -58,3 +58,8 @@ output "subredes_privadas" {
   description = "CIDR de las subredes privadas creadas para la API interna"
   value       = { for k, s in aws_subnet.private : k => s.cidr_block }
 }
+
+output "cw_role_arn" {
+  description = "ARN del rol de instancia que envia logs a CloudWatch (vacio en dev)"
+  value       = try(aws_iam_role.cw[0].arn, "")
+}

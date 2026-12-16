@@ -1,0 +1,2 @@
+finpay-core-dev-cb-app	running	t3.micro	34.201.217.84	10.10.1.172
+finpay-core-dev-cb-api	running	t3.micro	None	10.10.11.65

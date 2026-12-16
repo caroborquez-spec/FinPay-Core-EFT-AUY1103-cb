@@ -1,0 +1,148 @@
+aws_vpc.main: Refreshing state... [id=vpc-08175c54061fb8c21]
+data.aws_availability_zones.available: Reading...
+data.aws_ami.amazon_linux: Reading...
+data.aws_caller_identity.current: Reading...
+module.comprobantes.data.aws_partition.current: Reading...
+module.comprobantes.data.aws_region.current: Reading...
+module.comprobantes.data.aws_caller_identity.current: Reading...
+module.comprobantes.data.aws_region.current: Read complete after 0s [id=us-east-1]
+module.comprobantes.data.aws_partition.current: Read complete after 0s [id=aws]
+data.aws_caller_identity.current: Read complete after 0s [id=927654471292]
+module.comprobantes.data.aws_caller_identity.current: Read complete after 0s [id=927654471292]
+data.aws_availability_zones.available: Read complete after 0s [id=us-east-1]
+aws_subnet.private["us-east-1b"]: Refreshing state... [id=subnet-04dc470b275892fc8]
+aws_subnet.public["us-east-1b"]: Refreshing state... [id=subnet-002fe2513717b0584]
+aws_subnet.public["us-east-1a"]: Refreshing state... [id=subnet-07ffd77f39e570472]
+aws_internet_gateway.igw: Refreshing state... [id=igw-00997637247c513db]
+module.security_group["web_portal"].aws_security_group.this: Refreshing state... [id=sg-0a8c74edf9cc3cbf7]
+aws_route_table.private: Refreshing state... [id=rtb-0e17f1ad1063c7df5]
+module.security_group["api_gateway"].aws_security_group.this: Refreshing state... [id=sg-0f7faba5b8294c28b]
+aws_subnet.private["us-east-1a"]: Refreshing state... [id=subnet-0b2e7c1e19fe024bd]
+aws_route_table.public: Refreshing state... [id=rtb-01d9e154c20d4fd5d]
+data.aws_ami.amazon_linux: Read complete after 0s [id=ami-0590dd8431f7aba1d]
+aws_route_table_association.private["us-east-1b"]: Refreshing state... [id=rtbassoc-05f859486d1d94e4e]
+aws_route_table_association.private["us-east-1a"]: Refreshing state... [id=rtbassoc-0b305f85754537e1a]
+aws_instance.app: Refreshing state... [id=i-0d5a36eb3fd0762fa]
+aws_instance.api: Refreshing state... [id=i-0b2d725ee34cc2106]
+aws_route_table_association.public["us-east-1b"]: Refreshing state... [id=rtbassoc-0d45486ca5721c6f2]
+aws_route_table_association.public["us-east-1a"]: Refreshing state... [id=rtbassoc-0267acc1c8e13c818]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+  ~ update in-place
+
+Terraform will perform the following actions:
+
+  # aws_instance.app will be updated in-place
+  ~ resource "aws_instance" "app" {
+        id                                   = "i-0d5a36eb3fd0762fa"
+      ~ tags                                 = {
+            "Environment" = "dev"
+            "ManagedBy"   = "Terraform"
+          ~ "Name"        = "finpay-drift-cb" -> "finpay-core-dev-cb-app"
+            "Owner"       = "cb"
+            "Project"     = "finpay-core"
+        }
+      ~ tags_all                             = {
+          ~ "Name"        = "finpay-drift-cb" -> "finpay-core-dev-cb-app"
+            # (4 unchanged elements hidden)
+        }
+        # (39 unchanged attributes hidden)
+
+        # (8 unchanged blocks hidden)
+    }
+
+  # module.comprobantes.aws_s3_bucket.this[0] will be created
+  + resource "aws_s3_bucket" "this" {
+      + acceleration_status         = (known after apply)
+      + acl                         = (known after apply)
+      + arn                         = (known after apply)
+      + bucket                      = "finpay-core-dev-cb-927654471292"
+      + bucket_domain_name          = (known after apply)
+      + bucket_prefix               = (known after apply)
+      + bucket_regional_domain_name = (known after apply)
+      + force_destroy               = true
+      + hosted_zone_id              = (known after apply)
+      + id                          = (known after apply)
+      + object_lock_enabled         = false
+      + policy                      = (known after apply)
+      + region                      = (known after apply)
+      + request_payer               = (known after apply)
+      + tags                        = {
+          + "Environment" = "dev"
+          + "ManagedBy"   = "Terraform"
+          + "Owner"       = "cb"
+          + "Project"     = "finpay-core"
+        }
+      + tags_all                    = {
+          + "Environment" = "dev"
+          + "ManagedBy"   = "Terraform"
+          + "Owner"       = "cb"
+          + "Project"     = "finpay-core"
+        }
+      + website_domain              = (known after apply)
+      + website_endpoint            = (known after apply)
+
+      + cors_rule (known after apply)
+
+      + grant (known after apply)
+
+      + lifecycle_rule (known after apply)
+
+      + logging (known after apply)
+
+      + object_lock_configuration (known after apply)
+
+      + replication_configuration (known after apply)
+
+      + server_side_encryption_configuration (known after apply)
+
+      + versioning (known after apply)
+
+      + website (known after apply)
+    }
+
+  # module.comprobantes.aws_s3_bucket_public_access_block.this[0] will be created
+  + resource "aws_s3_bucket_public_access_block" "this" {
+      + block_public_acls       = true
+      + block_public_policy     = true
+      + bucket                  = (known after apply)
+      + id                      = (known after apply)
+      + ignore_public_acls      = true
+      + restrict_public_buckets = true
+    }
+
+  # module.comprobantes.aws_s3_bucket_server_side_encryption_configuration.this[0] will be created
+  + resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+
+      + rule {
+          + apply_server_side_encryption_by_default {
+              + sse_algorithm     = "AES256"
+                # (1 unchanged attribute hidden)
+            }
+        }
+    }
+
+  # module.comprobantes.aws_s3_bucket_versioning.this[0] will be created
+  + resource "aws_s3_bucket_versioning" "this" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+
+      + versioning_configuration {
+          + mfa_delete = (known after apply)
+          + status     = "Enabled"
+        }
+    }
+
+Plan: 4 to add, 1 to change, 0 to destroy.
+
+Changes to Outputs:
+  + bucket_comprobantes = (known after apply)
+
+─────────────────────────────────────────────────────────────────────────────
+
+Note: You didn't use the -out option to save this plan, so Terraform can't
+guarantee to take exactly these actions if you run "terraform apply" now.
