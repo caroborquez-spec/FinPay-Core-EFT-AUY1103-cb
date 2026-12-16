@@ -91,7 +91,7 @@ El caso original del docente define **una** instancia EC2 (`aws_instance.app`), 
 
 ## ✅ Ejecución real en AWS (16-dic-2026)
 
-Ejecutado con credenciales vigentes de AWS Academy (cuenta `927654471292`, rol `voclabs`, región `us-east-1`, Terraform 1.17.1) mediante `scripts/ejecucion_aws.sh`. Cada resultado está respaldado por la salida real guardada en `evidencias/registros/`.
+Ejecutado con credenciales vigentes de AWS Academy (cuenta `927654471292`, rol `voclabs`, región `us-east-1`, Terraform 1.17.1). El script `scripts/ejecucion_aws.sh` automatiza la secuencia hasta el primer comando que falla: con `set -euo pipefail` se detiene en el `apply` de dev cuando la SCP del laboratorio bloquea el bucket del módulo S3 (ver Limitación), por lo que las pruebas posteriores de drift, corrección y `destroy` se ejecutaron por separado. Cada resultado está respaldado por la salida real guardada en `evidencias/registros/`.
 
 | Paso | Resultado real | Evidencia |
 |---|---|---|
@@ -164,7 +164,7 @@ terraform state list
 terraform output
 ```
 
-Todo el procedimiento está automatizado en `scripts/ejecucion_aws.sh` (misma secuencia, con `set -euo pipefail` y evidencias solo cuando el comando termina bien).
+El script `scripts/ejecucion_aws.sh` automatiza la secuencia (bucket del estado, `init -migrate-state`, `plan` de dev y prod, `apply`, verificación, drift, `destroy` y consulta de estado) con `set -euo pipefail` y evidencia solo cuando el comando termina bien. Se detiene en el primer comando que falla: en el laboratorio fue el `apply` de dev por la SCP del módulo S3, así que las pruebas posteriores de drift, corrección y `destroy` se ejecutaron por separado y sus salidas quedaron en `evidencias/registros/`.
 
 ---
 
