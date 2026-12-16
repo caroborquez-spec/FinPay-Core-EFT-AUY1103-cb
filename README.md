@@ -178,7 +178,7 @@ El script `scripts/ejecucion_aws.sh` contiene la secuencia prevista completa (bu
 | AMI fija `ami-00000000invalid` | `data.aws_ami.amazon_linux.id` vía `locals.ami_id` |
 | Output `aws_instance.web_server` inexistente | `aws_instance.app.public_ip` |
 | `data.tf` comentado | `aws_availability_zones` + `aws_ami` completados y usados |
-| `backend.tf` comentado | Backend S3 activo (`encrypt`, `use_lockfile` y `required_version >= 1.10.0`); el bucket es dinámico (`tfstate-finpay-core-cb-<cuenta>`) y se entrega con `-backend-config` |
+| `backend.tf` comentado | Backend S3 activo (`encrypt`, `use_lockfile` y `required_version >= 1.10.0`); el bucket es dinámico (`tfstate-finpay-core-cb-<account_id>`) y se entrega con `-backend-config` |
 | Security Groups repetidos | Módulo local `./modules/security_group` con `for_each` |
 | Conectividad pública incompleta | Tabla de rutas `aws_route_table.public` con ruta `0.0.0.0/0` al IGW y asociación a cada subred (`aws_route_table_association.public`) |
 | `api_gateway` sin uso | Segunda instancia `aws_instance.api` (ampliación propia) en una **subred privada**, con el SG `api_gateway` (8080, solo 10.0.0.0/8) y sin IP pública: es el servicio interno de conciliación |
